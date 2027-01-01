@@ -48,18 +48,17 @@ jobs:
         run: |
           pyinstaller --onefile --name gsms-bell-agent bell_agent/cli.py
 
-      - name: Package Linux/macOS artifact
+      - name: Package Linux/macOS artifacts (.tar.gz and .zip)
         if: runner.os != 'Windows'
         run: |
-          cp dist/gsms-bell-agent "${{ matrix.artifact }}"
-          tar -czf "${{ matrix.artifact }}.tar.gz" "${{ matrix.artifact }}" install_linux.sh install_macos.sh README.md
+          tar -czf "${{ matrix.artifact }}.tar.gz" -C dist gsms-bell-agent -C "${{ github.workspace }}" install_linux.sh install_macos.sh README.md
+          python -c "import zipfile; z = zipfile.ZipFile('${{ matrix.artifact }}.zip', 'w', zipfile.ZIP_DEFLATED); [z.write(src, arc) for src, arc in [('dist/gsms-bell-agent', 'gsms-bell-agent'), ('install_linux.sh', 'install_linux.sh'), ('install_macos.sh', 'install_macos.sh'), ('README.md', 'README.md')]]; z.close()"
 
-      - name: Package Windows artifact
+      - name: Package Windows artifact (.zip)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Copy-Item dist\gsms-bell-agent.exe "${{ matrix.artifact }}"
-          Compress-Archive -Path "${{ matrix.artifact }}", "install_windows.ps1", "README.md" -DestinationPath "gsms-bell-agent-windows-x64.zip"
+          Compress-Archive -Path "dist\gsms-bell-agent.exe", "install_windows.ps1", "README.md" -DestinationPath "gsms-bell-agent-windows-x64.zip" -Force
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
