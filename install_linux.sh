@@ -142,9 +142,10 @@ resolve_binary() {
 resolve_binary
 
 echo "Installing GSMS Bell Agent to $INSTALL_DIR..."
+systemctl --user stop "${SERVICE_NAME}.service" 2>/dev/null || true
 sudo mkdir -p "$INSTALL_DIR"
-sudo cp "$BIN_SRC" "$INSTALL_DIR/gsms-bell-agent"
-sudo chmod +x "$INSTALL_DIR/gsms-bell-agent"
+sudo install -m 0755 "$BIN_SRC" "$INSTALL_DIR/gsms-bell-agent.new"
+sudo mv -f "$INSTALL_DIR/gsms-bell-agent.new" "$INSTALL_DIR/gsms-bell-agent"
 sudo ln -sf "$INSTALL_DIR/gsms-bell-agent" /usr/local/bin/gsms-bell-agent
 
 mkdir -p "$HOME/.config/systemd/user"

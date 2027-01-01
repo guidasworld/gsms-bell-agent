@@ -142,8 +142,9 @@ resolve_binary() {
 resolve_binary
 
 echo "Installing GSMS Bell Agent to $TARGET_BIN..."
-sudo cp "$BIN_SRC" "$TARGET_BIN"
-sudo chmod +x "$TARGET_BIN"
+launchctl unload "$PLIST_PATH" 2>/dev/null || true
+sudo install -m 0755 "$BIN_SRC" "${TARGET_BIN}.new"
+sudo mv -f "${TARGET_BIN}.new" "$TARGET_BIN"
 sudo xattr -d com.apple.quarantine "$TARGET_BIN" 2>/dev/null || true
 
 mkdir -p "$(dirname "$PLIST_PATH")"
