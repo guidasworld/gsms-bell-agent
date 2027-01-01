@@ -46,7 +46,16 @@ jobs:
 
       - name: Build standalone binary
         run: |
-          pyinstaller --onefile --name gsms-bell-agent bell_agent/cli.py
+          pyinstaller --onefile --name gsms-bell-agent entrypoint.py
+
+      - name: Smoke-test standalone binary (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: ./dist/gsms-bell-agent --help >/dev/null
+
+      - name: Smoke-test standalone binary (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\dist\gsms-bell-agent.exe --help | Out-Null
 
       - name: Package Linux/macOS artifacts (.tar.gz and .zip)
         if: runner.os != 'Windows'

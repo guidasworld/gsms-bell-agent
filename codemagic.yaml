@@ -15,7 +15,8 @@ workflows:
           PYTHONPATH=. python3 -m pytest tests/
       - name: Build macOS binary
         script: |
-          python3 -m PyInstaller --onefile --name gsms-bell-agent bell_agent/cli.py
+          python3 -m PyInstaller --onefile --name gsms-bell-agent entrypoint.py
+          ./dist/gsms-bell-agent --help >/dev/null
           tar -czf gsms-bell-agent-macos.tar.gz -C dist gsms-bell-agent -C "$PWD" install_macos.sh README.md
           python3 -c "import zipfile; z = zipfile.ZipFile('gsms-bell-agent-macos.zip', 'w', zipfile.ZIP_DEFLATED); [z.write(s, a) for s, a in [('dist/gsms-bell-agent', 'gsms-bell-agent'), ('install_macos.sh', 'install_macos.sh'), ('README.md', 'README.md')]]; z.close()"
     artifacts:
@@ -38,7 +39,8 @@ workflows:
           PYTHONPATH=. python3 -m pytest tests/
       - name: Build Linux binary
         script: |
-          python3 -m PyInstaller --onefile --name gsms-bell-agent bell_agent/cli.py
+          python3 -m PyInstaller --onefile --name gsms-bell-agent entrypoint.py
+          ./dist/gsms-bell-agent --help >/dev/null
           tar -czf gsms-bell-agent-linux-x64.tar.gz -C dist gsms-bell-agent -C "$PWD" install_linux.sh README.md
           python3 -c "import zipfile; z = zipfile.ZipFile('gsms-bell-agent-linux-x64.zip', 'w', zipfile.ZIP_DEFLATED); [z.write(s, a) for s, a in [('dist/gsms-bell-agent', 'gsms-bell-agent'), ('install_linux.sh', 'install_linux.sh'), ('README.md', 'README.md')]]; z.close()"
     artifacts:

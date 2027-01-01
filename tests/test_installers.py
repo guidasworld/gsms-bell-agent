@@ -57,3 +57,15 @@ def test_ci_workflows_emit_both_tar_gz_and_zip():
         artifacts = cm_data["workflows"][wf_name]["artifacts"]
         assert any(a.endswith(".tar.gz") for a in artifacts), f"{wf_name} missing .tar.gz artifact"
         assert any(a.endswith(".zip") for a in artifacts), f"{wf_name} missing .zip artifact"
+
+
+def test_pyinstaller_uses_entrypoint_wrapper():
+    entrypoint = ROOT / "entrypoint.py"
+    assert entrypoint.exists(), "Missing entrypoint.py wrapper for PyInstaller"
+    for cfg in (
+        ROOT / ".github" / "workflows" / "build-bell-agent.yml",
+        ROOT / "codemagic.yaml",
+    ):
+        text = cfg.read_text(encoding="utf-8")
+        assert "entrypoint.py" in text, f"{cfg.name} should build from entrypoint.py"
+        assert "bell_agent/cli.py" not in text, f"{cfg.name} must not pass bell_agent/cli.py directly to PyInstaller"
