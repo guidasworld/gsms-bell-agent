@@ -1,0 +1,42 @@
+workflows:
+  bell-agent-macos:
+    name: GSMS Bell Agent (macOS fallback)
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    scripts:
+      - name: Set up Python & dependencies
+        script: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r requirements.txt pyinstaller pytest ruff pyyaml
+      - name: Lint, compile & test
+        script: |
+          python3 -m ruff check .
+          python3 -m compileall -q bell_agent tests
+          PYTHONPATH=. python3 -m pytest tests/
+      - name: Build macOS binary
+        script: |
+          python3 -m PyInstaller --onefile --name gsms-bell-agent bell_agent/cli.py
+          tar -czf gsms-bell-agent-macos.tar.gz -C dist gsms-bell-agent
+    artifacts:
+      - gsms-bell-agent-macos.tar.gz
+
+  bell-agent-linux:
+    name: GSMS Bell Agent (Linux fallback)
+    instance_type: linux_x2
+    max_build_duration: 20
+    scripts:
+      - name: Set up Python & dependencies
+        script: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r requirements.txt pyinstaller pytest ruff pyyaml
+      - name: Lint, compile & test
+        script: |
+          python3 -m ruff check .
+          python3 -m compileall -q bell_agent tests
+          PYTHONPATH=. python3 -m pytest tests/
+      - name: Build Linux binary
+        script: |
+          python3 -m PyInstaller --onefile --name gsms-bell-agent bell_agent/cli.py
+          tar -czf gsms-bell-agent-linux-x64.tar.gz -C dist gsms-bell-agent
+    artifacts:
+      - gsms-bell-agent-linux-x64.tar.gz

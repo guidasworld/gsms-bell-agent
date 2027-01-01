@@ -1,0 +1,85 @@
+name: Build GSMS Bell Agent
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.os_label }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            os_label: linux-x64
+            artifact: gsms-bell-agent-linux-x64
+          - runner: windows-latest
+            os_label: windows-x64
+            artifact: gsms-bell-agent-windows-x64.exe
+          - runner: macos-latest
+            os_label: macos-arm64
+            artifact: gsms-bell-agent-macos
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pytest ruff pyyaml
+
+      - name: Lint & compile checks
+        run: |
+          python -m ruff check .
+          python -m compileall -q bell_agent tests
+
+      - name: Run unit & syntax tests
+        run: python -m pytest tests/
+
+      - name: Build standalone binary
+        run: |
+          pyinstaller --onefile --name gsms-bell-agent bell_agent/cli.py
+
+      - name: Package Linux/macOS artifact
+        if: runner.os != 'Windows'
+        run: |
+          cp dist/gsms-bell-agent "${{ matrix.artifact }}"
+          tar -czf "${{ matrix.artifact }}.tar.gz" "${{ matrix.artifact }}" install_linux.sh install_macos.sh README.md
+
+      - name: Package Windows artifact
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Copy-Item dist\gsms-bell-agent.exe "${{ matrix.artifact }}"
+          Compress-Archive -Path "${{ matrix.artifact }}", "install_windows.ps1", "README.md" -DestinationPath "gsms-bell-agent-windows-x64.zip"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os_label }}
+          path: |
+            gsms-bell-agent-*.tar.gz
+            gsms-bell-agent-*.zip
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release_assets/*
