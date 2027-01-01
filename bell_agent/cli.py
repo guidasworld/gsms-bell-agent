@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import collections
 import logging
 import sys
 import time
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from . import __version__
@@ -19,11 +21,80 @@ logging.basicConfig(
 logger = logging.getLogger("gsms-bell-agent")
 
 
+def _configure_file_logging(log_path: Path) -> None:
+    """Attach a rotating file handler so `gsms-bell-agent logs` works on all OSes."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    root = logging.getLogger()
+    resolved = str(log_path.resolve())
+    for h in root.handlers:
+        if isinstance(h, RotatingFileHandler) and getattr(h, "baseFilename", None) == resolved:
+            return
+    handler = RotatingFileHandler(
+        log_path,
+        maxBytes=5 * 1024 * 1024,
+        backupCount=3,
+        encoding="utf-8",
+    )
+    handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+    root.addHandler(handler)
+
+
 def _load_runtime(config_path: str | None):
     cfg = AgentConfig.load(Path(config_path) if config_path else None)
+    _configure_file_logging(cfg.log_file_path())
     store = BellStore(cfg.db_path())
     scheduler = BellAgentScheduler(store, cfg.audio_cache_dir())
     return cfg, store, scheduler
+
+
+def _tail_lines(log_path: Path, n: int) -> list[str]:
+    if n <= 0 or not log_path.is_file():
+        return []
+    with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+        return list(collections.deque(f, maxlen=n))
+
+
+def cmd_logs(args: argparse.Namespace) -> int:
+    cfg = AgentConfig.load(Path(args.config) if args.config else None)
+    log_path = cfg.log_file_path()
+    lines_count = max(0, int(args.lines))
+
+    if not log_path.is_file() and not args.follow:
+        print(f"No log file found yet at {log_path}")
+        print("Start the agent with 'gsms-bell-agent run' or restart the background service.")
+        return 1
+
+    if lines_count > 0 and log_path.is_file():
+        for line in _tail_lines(log_path, lines_count):
+            sys.stdout.write(line)
+        sys.stdout.flush()
+
+    if not args.follow:
+        return 0
+
+    print(f"--- Following {log_path} (Ctrl+C to stop) ---", file=sys.stderr)
+    pos = log_path.stat().st_size if log_path.is_file() else 0
+    try:
+        while True:
+            if not log_path.is_file():
+                pos = 0
+                time.sleep(0.5)
+                continue
+            size = log_path.stat().st_size
+            if size < pos:
+                # Log file was rotated or truncated
+                pos = 0
+            if size > pos:
+                with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+                    f.seek(pos)
+                    chunk = f.read()
+                    pos = f.tell()
+                if chunk:
+                    sys.stdout.write(chunk)
+                    sys.stdout.flush()
+            time.sleep(0.3)
+    except KeyboardInterrupt:
+        return 0
 
 
 def cmd_setup(args: argparse.Namespace) -> int:
@@ -166,6 +237,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_test = sub.add_parser("test-bell", help="Play a local test chime")
     p_test.add_argument("--file", help="Path to .mp3 or .wav file")
     p_test.set_defaults(func=cmd_test_bell)
+
+    p_logs = sub.add_parser("logs", help="View or follow agent logs (like tail)")
+    p_logs.add_argument("-f", "--follow", action="store_true", help="Stream live log output")
+    p_logs.add_argument("-n", "--lines", type=int, default=50, help="Number of trailing lines to show (default: 50)")
+    p_logs.set_defaults(func=cmd_logs)
 
     return parser
 

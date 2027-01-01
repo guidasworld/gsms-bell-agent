@@ -39,6 +39,9 @@ class AgentConfig:
     def audio_cache_dir(self) -> Path:
         return self.resolved_data_dir() / "audio_cache"
 
+    def log_file_path(self) -> Path:
+        return self.resolved_data_dir() / "logs" / "bell-agent.log"
+
     @classmethod
     def load(cls, path: Path | None = None) -> "AgentConfig":
         cfg_path = path or (default_data_dir() / "config.json")

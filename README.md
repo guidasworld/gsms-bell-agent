@@ -47,6 +47,7 @@ python -m bell_agent.cli run
 | `gsms-bell-agent run` | Starts the offline-first scheduler, cloud sync loop, heartbeat, and remote command listener. |
 | `gsms-bell-agent sync-now` | Forces an immediate two-way sync of schedules, holidays, themes, and audio files. |
 | `gsms-bell-agent status` | Shows sync version, active schedule, next bell time, and queued offline pushes. |
+| `gsms-bell-agent logs [-n N] [-f]` | View trailing logs or stream live logs (like `tail -f`) on Linux, macOS, and Windows. |
 | `gsms-bell-agent test-bell` | Plays a local chime to verify PA speaker output. |
 
 ## Audio Requirements
